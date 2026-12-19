@@ -1,19 +1,28 @@
 # Regular-wave accuracy and reflection sweeps
 
-Only **linear** and **fifth-order Stokes** waves are used. Every new run supplies
-both accuracy and k-omega reflection measurements; there are no separate
-reflection-only or convergence-only inputs.
+Four regular waves of the same wavelength and depth span the steepness range:
+**linear** (ka 0.05) and **second-, third- and fifth-order Stokes** waves
+(ka 0.10, 0.20, 0.28). The second- and third-order cases lie inside the
+deep-water Stokes 2nd- and 3rd-order bands of Le Mehaute (1976),
+H/gT^2 = 0.0051 and 0.0101. Every run supplies both accuracy and k-omega
+reflection measurements; there are no separate reflection-only or
+convergence-only inputs.
+
+All results were produced with Kynema-SGF commit
+[`b33dcc71`](https://github.com/kynema/kynema-sgf/commit/b33dcc7152ec99590078604fd0c3f4a875ed6318)
+(kynema/kynema-sgf pull request #2122), built with its internal AMReX
+submodule and HYPRE; the commit is also recorded in every `case.json`.
 
 ## Physical setup and cost
 
-| Parameter | Linear | Fifth-order Stokes |
-|---|---:|---:|
-| Wavelength, lambda | 4 m | 4 m |
-| Wave height, H (crest to trough) | 0.0636619772 m | 0.3585 m |
-| Steepness, ka = pi H / lambda | 0.05 | 0.281565 |
-| Water depth | 4 m | 4 m |
-| Tank length | 48 m (12 wavelengths) | 48 m (12 wavelengths) |
-| Run duration | 192 s | 192 s |
+| Parameter | Linear | Stokes 2nd | Stokes 3rd | Stokes 5th |
+|---|---:|---:|---:|---:|
+| Wavelength, lambda | 4 m | 4 m | 4 m | 4 m |
+| Wave height, H (crest to trough) | 0.0636619772 m | 0.1273239545 m | 0.2546479089 m | 0.3585 m |
+| Steepness, ka = pi H / lambda | 0.05 | 0.10 | 0.20 | 0.281565 |
+| Water depth | 4 m | 4 m | 4 m | 4 m |
+| Tank length | 48 m (12 wavelengths) | 48 m | 48 m | 48 m |
+| Run duration | 192 s | 192 s | 192 s | 192 s |
 
 There is no unique maximum height for "linear." Here the explicit criterion is
 **ka <= 0.05**, selecting the largest H for the retained wavelength under that
@@ -30,7 +39,7 @@ and upper air boundary use slip walls, permitting tangential flow while
 preventing penetration. Generation occupies x=0--4 m, and a one-wavelength
 (4 m) numerical beach occupies x=44--48 m with length factor 2. The factor
 increases the effective damping length without enlarging the physical beach.
-Both families initialize the wave field at t=0 and apply forcing without a
+All families initialize the wave field at t=0 and apply forcing without a
 startup ramp (`initialize_wave_field = true`, `timeramp_period = 0`).
 
 For affordability, these are **quasi-2-D extrusions**, not spanwise-convergence
@@ -50,9 +59,8 @@ highest-aspect-ratio runs remain the most expensive.
 
 Generated inputs retain physical models, material properties, gravity, domain
 geometry, boundary conditions and wave parameters explicitly, even when their
-values match defaults. Matching non-physics defaults are omitted, checked
-against local Kynema-SGF revision `e216ca023` and its AMReX submodule
-(CFL factor calibrated with `bdb43d8c`, which fixes a build error in `e216ca023`):
+values match defaults. Matching non-physics defaults are omitted (checked
+against the AMReX submodule of the Kynema-SGF revision above):
 
 * Godunov advection and WENO-Z reconstruction remain active by default.
 * Unlimited step count, disabled volume output and zero MultiPhase
@@ -79,6 +87,16 @@ the initial projection onward. With AMG it converges in 8--11 iterations (MAC
 Semicoarsening made both solves slower (nodal 63--124 iterations) and
 `do_nsolve` had no effect, so neither is used.
 
+Stretched cells slow the multigrid smoother. At aspect ratios 4 and 8 the
+default two pre- and post-smoothing sweeps needed 45--166 MAC and 12--45 nodal
+iterations per solve. The aspect-ratio 4 cases therefore use 8 sweeps in both
+projections (`mac_proj.num_pre_smooth`, `num_post_smooth` and the `nodal_proj`
+equivalents), and the aspect-ratio 8 cases 16 MAC and 8 nodal sweeps
+(`SOLVER_SMOOTHING` in `generate_cases.py`). This cut the iteration counts about
+threefold and the time per step by 26--70%; it does not change the converged
+solution. Even so, the pressure solve takes 89--96% of the run time at these
+aspect ratios.
+
 ### Fluid properties
 
 Air and water use realistic properties (20 C, 1 atm) rather than an inviscid
@@ -97,15 +115,18 @@ isotropic cells, approximately five cells per height, and target CFL 0.8.
 
 ### 1. Mesh resolution
 
-| Target H/dz | Linear dx=dy=dz [m] | Actual H/dz | Stokes5 dx=dy=dz [m] | Actual H/dz |
-|---:|---:|---:|---:|---:|
-| 1 | 0.0625 | 1.019 | 0.375 | 0.956 |
-| 2.5 | 0.025 | 2.546 | 0.15 | 2.390 |
-| 5 | 0.0125 | 5.093 | 0.075 | 4.780 |
-| 10 | 0.00625 | 10.186 | 0.0375 | 9.560 |
-| 20 | 0.003125 | 20.372 | 0.01875 | 19.120 |
+dx=dy=dz [m] on the finest level, with the actual cells per height H/dz:
 
-Grid-aligned spacings keep all resolutions within 5% of the requested targets.
+| Target H/dz | Linear | Stokes 2nd | Stokes 3rd | Stokes 5th |
+|---:|---:|---:|---:|---:|
+| 1 | 0.0625 (1.019) | 0.125 (1.019) | 0.25 (1.019) | 0.375 (0.956) |
+| 2.5 | 0.025 (2.546) | 0.05 (2.546) | 0.107143 (2.377) | 0.15 (2.390) |
+| 5 | 0.0125 (5.093) | 0.025 (5.093) | 0.05 (5.093) | 0.075 (4.780) |
+| 10 | 0.00625 (10.186) | 0.0125 (10.186) | 0.025 (10.186) | 0.0375 (9.560) |
+| 20 | 0.003125 (20.372) | 0.00625 (20.372) | 0.0125 (20.372) | 0.01875 (19.120) |
+
+Grid-aligned spacings keep all resolutions within 5% of the requested targets,
+except Stokes 3rd at 2.5 (2.377; 1.5/14 m satisfies the blocking factors).
 Time stepping is adaptive with `time.cfl = 0.8` (see below).
 
 ### 2. Aspect ratio
@@ -113,16 +134,23 @@ Time stepping is adaptive with `time.cfl = 0.8` (see below).
 Use the five-cells-per-height baseline's dx=dy and vary **dx/dz = 1, 2, 4, 8**.
 Only dz changes; the lateral spacings and physical span remain fixed. Reduce dt
 with dz to preserve target CFL 0.8. H/dz consequently increases with aspect
-ratio; it is not held at five.
+ratio; it is not held at five. Aspect ratios 1, 2 and 4 have the vertical
+spacing of the isotropic cph5, cph10 and cph20 meshes, so those mesh-sweep runs
+are the isotropic comparison at equal dz. Aspect ratios 4 and 8 use the extra
+pressure-solver smoothing described above.
 
 ### 3. CFL
 
-Use the same isotropic baseline mesh and vary nominal CFL through
-**0.1, 0.2, 0.5, 0.8, 1.0**, changing only `time.cfl`.
+Vary nominal CFL through **0.1, 0.2, 0.5, 0.8, 1.0** on an isotropic mesh,
+changing only `time.cfl`. The CFL sweep needs a mesh whose spatial error does
+not mask the temporal error, so its resolution depends on the family
+(`cfl_sweep_cph` in `generate_cases.py`): cph5 for linear and Stokes 2nd waves
+(L2/H about 2--3% at cph5), cph10 for Stokes 3rd and cph20 for Stokes 5th.
 The physical sampling cadence remains close to 0.08 s.
 
-The shared baseline `mesh_cph5` belongs to all three sweeps: there are
-**12 unique runs per family, 24 total**, not three copies of each baseline.
+The mesh run at the CFL-sweep resolution is the sweep's CFL 0.8 point, and
+`mesh_cph5` is also aspect ratio 1. There are **12 unique runs per family,
+48 total**, with no duplicated baselines.
 Every directory includes `input.inp`, its own `static_box.txt`, and `case.json`.
 [The generated table](input_files/sweep_summary.csv) lists every actual spacing,
 timestep, CFL target, and sampling cadence.
@@ -169,8 +197,9 @@ Chosen values: **linear F = 2.1** with S = 4.3, 4.0, 1.8 at H/dz targets 1,
 1 (effective 4.275). Predicted maximum CFLs at the 0.8 target are about
 0.78--0.79 for the multiplier cases, 0.79 for linear cph10, 0.66--0.78 for
 well-resolved stokes5, and at most 0.8 for linear cph20 by trend (unconfirmed).
-The CFL-sweep and aspect-ratio cases use the multiplier of their H/dz=5
-baseline; the aspect-ratio cases (finer dz) are untested. The reported CFL
+The CFL-sweep and aspect-ratio cases use the multiplier of their baseline
+mesh. The Stokes 2nd and 3rd cases reuse the Stokes 5th values without
+calibration; with adaptive dt this affects only the initial estimate. The reported CFL
 rises from its startup value to a plateau after the waves reach the beach (from
 about 24 s for stokes5 and 45--55 s for linear). With the uncorrected estimate
 (F = 1) at nominal CFL 0.5, both cph1 cases went unstable within seconds. Linear velocities
@@ -199,13 +228,49 @@ The Stokes timestep estimate follows the deep-water limits of Fenton (1985),
 with the corrected coefficients referenced in the solver's
 [Stokes implementation](https://github.com/kynema/kynema-sgf/blob/main/src/ocean_waves/relaxation_zones/stokes_waves_K.H).
 
+## Option study
+
+The reference configuration above (numerical beach of one wavelength with
+length factor 2, default VOF term in the outlet zone, numerical-beach outlet,
+upwind mass-flux advection) was selected by comparing it with four variants
+that each change one option. They rerun the linear and Stokes 5th mesh sweeps
+(`input_files/options/<config>/<family>/mesh_cph*`, 40 runs) and are generated
+by `generate_option_cases.py`:
+
+| Configuration | Change from the reference | Main criterion |
+|---|---|---|
+| `b2f1_vof_beach_upwind` | beach of two wavelengths with length factor 1; tank lengthened by at least one wavelength | Cr |
+| `b1f2_novof_beach_upwind` | `OceanWaves.Wave1.disable_vof_term_in_outlet_zone = true` | Cr |
+| `b1f2_vof_outflow_upwind` | outflow relaxation zone of one wavelength instead of the beach; `xhi` wave generation, `zhi` pressure outflow | Cr |
+| `b1f2_vof_beach_minmod` | `incflo.mflux_type = minmod` | L2/H |
+
+Outcome (cph20 unless stated; see `plotting_outputs/option_study.png`):
+
+* **Beach layout:** the reference has the lower reflection (Cr 0.037 vs 0.042
+  linear, 0.022 vs 0.026 Stokes 5th).
+* **VOF term in the outlet zone:** inconclusive. Disabling it lowers Cr at
+  fine resolution (0.025 vs 0.037 linear, 0.015 vs 0.022 Stokes 5th) but raises
+  it for coarse meshes (linear cph1 0.164 vs 0.034; Stokes 5th cph2.5 and cph5
+  0.035 and 0.031 vs 0.013 and 0.0067), so the default is kept.
+* **Outlet treatment:** the outflow zone forces the theoretical wave, so it wins
+  when the arriving wave matches theory (linear; Stokes 5th at cph20) and loses
+  when it does not (Stokes 5th cph5 and cph10, Cr 0.040 and 0.084 vs 0.0067 and
+  0.015). The beach is the robust choice.
+* **Advection limiter:** minmod does not converge with resolution. For Stokes
+  5th its L2/H drops below upwind at cph5 and cph10 (15.5% and 1.8% vs 35.3% and
+  17.1%) but rises again to 7.9% at cph20, where upwind reaches 2.5%. For linear
+  waves it is slightly less accurate from cph2.5 upward and needs 1.3--1.8
+  times more steps below cph20. Upwind is kept for its monotone convergence.
+
 ## Generate, run, analyze
 
 Commands below assume the current directory is `Kynema_SGF_cases/regular_waves`.
-Generation uses Python 3; analysis and tests additionally require NumPy.
+Generation uses Python 3; analysis and tests additionally require NumPy, and
+the figures Matplotlib.
 
 ```sh
-python3 generate_cases.py
+python3 generate_cases.py         # input_files/<family>/<case>
+python3 generate_option_cases.py  # input_files/options/<config>/<family>/<case>
 
 # Copy a self-contained case to its run directory.
 mkdir -p runs/linear/mesh_cph5
@@ -254,7 +319,7 @@ and the output time at full precision in the directory's `Header`
 (`reflection_coeff_komega.load_profiles`) takes these times, sorts particles
 by x, and rejects duplicate times and gaps over 2.5 times the median output
 interval (including the outputs just outside the window). Legacy ASCII
-profiles (five-line header, archived data) carry no time and use
+profiles (five-line header, used by the unit tests) carry no time and use
 `step * dt` with the fixed dt. The configured upper x endpoint is dropped,
 leaving 560 spatial samples for a periodic-length 28 m FFT.
 
@@ -302,12 +367,13 @@ the two halves:
 
 ```sh
 python3 analyze_case.py runs/linear/mesh_cph5 --start 64 --end 127 \
-  --output runs/linear/mesh_cph5/analysis/early
+  --output runs/linear/mesh_cph5/analysis/half1
 python3 analyze_case.py runs/linear/mesh_cph5 --start 127 --end 190 \
-  --output runs/linear/mesh_cph5/analysis/late
+  --output runs/linear/mesh_cph5/analysis/half2
 ```
 
-Report the halves alongside the full window when they disagree materially.
+The sweep analysis below does this for every run and uses half the difference
+between the halves as the noise level of each metric.
 
 `analyze_case.py` writes `analysis/results.json` and `analysis/results.npz`:
 
@@ -404,56 +470,38 @@ target fundamental raise explicit errors. `--plot` adds
 `analysis/results_harmonics.png`: amplitude/phase by order and local phase error
 against x. Matplotlib is optional unless plots are requested.
 
-## Historical data
+## Sweep metrics and figures
 
-The second-order inputs, archived records and derived outputs have been removed.
-Remaining `data/reflection` and `data/convergence` records are historical;
-they were **not** produced by the new inputs (notably H, depth, domain and dt
-differ). Existing Julia scripts and standalone k-omega CLI defaults refer only
-to those archived runs. Use `analyze_case.py` for all new cases. Historical
-records without target histories cannot provide the new paired analysis.
-
-### Reproducible sample visualizations from existing data
-
-The archived fifth-order **convergence** runs include a target gauge history at
-x=10 m, allowing genuine harmonic and phase comparisons for all five legacy
-resolutions. This reference is shared across the archive and is **not assumed
-same-grid** for every legacy run. Unlike new cases, these runs retain historical
-geometry and a common fixed dt rather than matched CFL.
+`sweep_analysis.py` analyses every finished run and collects one table. Run
+directories must mirror `input_files/` (`RUNS/<family>/<case>` and
+`RUNS/options/<config>/<family>/<case>`), each with its `run.log`:
 
 ```sh
-python3 plot_archived_harmonics.py
+python3 sweep_analysis.py RUNS --resources input_files/run_resources.csv
+python3 plot_sweeps.py
 ```
 
-This requires NumPy and Matplotlib and writes the following to
-`plotting_outputs/`:
+For each run it evaluates `analyze_case.analyze` over the full window and both
+halves (cached in `<run>/analysis/{results,half1,half2}.json`) and writes
+`plotting_outputs/sweep_metrics.csv`: case metadata, reflection coefficient,
+L2/Linf/bias over H, first- and second-harmonic amplitude and phase errors,
+`noise_<metric>` = |half1 - half2| / 2, and cost (time steps, median dt, evolve
+wall time, MPI ranks, and nodes and node-hours from `run_resources.csv`). Two
+runs are distinguished only when their difference exceeds this noise.
+`input_files/run_resources.csv` lists the nodes each published run used
+(Kestrel, 104 cores per node; ranks per node varied, so node-hours compare cost
+only roughly).
 
-* `archived_harmonics_phase.png`: harmonic amplitudes, phase errors and raw
-  computed-minus-target histories;
-* `archived_harmonics_convergence.png`: time traces, amplitude and phase errors
-  against mesh resolution, and the finest run's harmonic-fit residual;
-* `archived_harmonics.json`, `.csv` and `.npz`: metrics, harmonic coefficients,
-  masks and sampled histories behind the figures.
+`plot_sweeps.py` reads the table and writes to `plotting_outputs/`:
 
-The default window **10 <= t < 18 s** contains only about 5.2 periods; the fitted
-target frequency is approximately **0.650018 Hz**. Fundamental diagnostics are:
-
-| Archived H/dx | Fundamental amplitude error | Phase error (positive = lag) |
-|---:|---:|---:|
-| 1.43 | -37.15% | -33.62 deg |
-| 2.87 | -15.98% | -19.74 deg |
-| 5.74 | -7.08% | -10.58 deg |
-| 11.47 | -2.91% | -5.33 deg |
-| 22.94 | -1.18% | -2.66 deg |
-
-These are preliminary **archived-data** diagnostics, not results from the new
-24-case sweeps and not uncertainty bounds. Negative phase indicates a lead.
-Higher harmonics, especially 4--5, show substantially less uniform improvement
-and are more sensitive to residuals and the short fitting window. No analytic
-target or phase error is invented for archived linear reflection profiles that
-lack a paired stored target; the new linear cases explicitly collect that data.
-Use `--start`, `--end`, `--data` and `--output` to reproduce other archived windows
-or save a comparison separately.
+* `sweeps_accuracy.png`: L2/H, first-harmonic phase and amplitude errors and
+  Cr against mesh resolution, CFL and aspect ratio for the four families. In
+  the aspect-ratio row, dashed lines with hollow markers are the isotropic
+  runs with the same dz.
+* `sweeps_cost.png`: node-hours against aspect ratio (stretched and isotropic
+  at equal dz) and L2/H against node-hours.
+* `option_study.png`: Cr and L2/H of each option-study variant against the
+  reference configuration.
 
 ## Tests
 
@@ -464,7 +512,9 @@ PYTHONPATH=reflection python3 -m unittest \
 
 Tests check actual rendered mesh spacings and cell-height targets, lateral
 isotropy, aspect ratios, CFL/dt scaling including the interface factor of two,
-complete sweep membership with shared baselines, reproducible generation,
+complete sweep membership with shared baselines, the pressure-solver smoothing
+of stretched cells, the single-option changes of the option study,
+reproducible generation,
 paired surface/target analysis, known synthetic reflection ratios, off-bin joint
 harmonic recovery, signed phase/lag, circular wrapping, weak-component masking,
 retained signal-frequency error, harmonic exclusion, leakage, malformed
