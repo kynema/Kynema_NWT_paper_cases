@@ -3,7 +3,7 @@
 # estimate CFL / (factor * multiplier * orbital-velocity rate); see case.json.
 time.stop_time = 192
 time.fixed_dt = -1
-time.initial_dt = 0.00324499976424099
+time.initial_dt = 0.0008112499410602474
 time.cfl = 0.2
 time.use_force_cfl = false
 time.checkpoint_time_interval = 32
@@ -39,8 +39,8 @@ OceanWaves.Wave1.numerical_beach_length_factor = 2.
 OceanWaves.Wave1.initialize_wave_field = true
 OceanWaves.Wave1.timeramp_period = 0.
 
-geometry.prob_lo = 0 -0.3 -4
-geometry.prob_hi = 48 0.3 2
+geometry.prob_lo = 0 -0.075 -4
+geometry.prob_hi = 48 0.075 2
 geometry.is_periodic = 0 1 0
 xlo.type = "wave_generation"
 xlo.density = 1.204
@@ -48,7 +48,7 @@ xhi.type = "pressure_outflow"
 zlo.type = "slip_wall"
 zhi.type = "slip_wall"
 
-amr.n_cell = 160 2 20
+amr.n_cell = 640 2 80
 amr.max_level = 2
 amr.blocking_factor_y = 2
 amr.blocking_factor_z = 2

@@ -1,0 +1,71 @@
+{
+  "id": "stokes3/mesh_cph1",
+  "family": "stokes3",
+  "sweeps": [
+    "mesh"
+  ],
+  "wave_type": "StokesWaves",
+  "wave_height_m": 0.25464790894703254,
+  "wave_length_m": 4.0,
+  "water_depth_m": 4.0,
+  "ka": 0.19999999999999998,
+  "domain_lo_m": [
+    0.0,
+    -1.0,
+    -4.0
+  ],
+  "domain_hi_m": [
+    48.0,
+    1.0,
+    2.0
+  ],
+  "n_cell": [
+    48,
+    2,
+    6
+  ],
+  "max_level": 2,
+  "dx_m": 0.25,
+  "dy_m": 0.25,
+  "dz_m": 0.25,
+  "aspect_ratio": 1,
+  "pressure_solver_smoothing": {
+    "mac_proj": 2,
+    "nodal_proj": 2
+  },
+  "mesh_target_cells_per_height": 1,
+  "cells_per_height": 1.0185916357881302,
+  "nominal_advective_cfl": 0.8,
+  "cfl_rate_estimate_per_s": 6.490613457017147,
+  "cfl_estimate_model": "2*max_phase(|u_surface|/dx + |w_surface|/dz)",
+  "cfl_rate_factor": 1.9,
+  "stability_multiplier": 2.25,
+  "effective_cfl_rate_factor": 4.2749999999999995,
+  "cfl_rate_factor_source": "not calibrated for this height: stokes5 F=1.9 and cph1 multiplier 2.25 reused (adaptive dt; initial_dt is only an estimate)",
+  "initial_dt_model": "nominal_advective_cfl / (cfl_rate_factor * stability_multiplier * cfl_rate_estimate_per_s)",
+  "water_density_kg_m3": 1000.0,
+  "air_density_kg_m3": 1.204,
+  "water_dynamic_viscosity_Pa_s": 0.001002,
+  "air_dynamic_viscosity_Pa_s": 1.81e-05,
+  "u_peak_estimate_m_per_s": 0.6160683170756112,
+  "w_peak_estimate_m_per_s": 0.48941134810089176,
+  "time_stepping": "adaptive",
+  "initial_dt_s": 0.02883155870600511,
+  "stop_time_s": 192.0,
+  "sample_time_interval_s": 0.08,
+  "checkpoint_time_interval_s": 32.0,
+  "sample_x_m": [
+    8.0,
+    36.0
+  ],
+  "sample_points": 561,
+  "analysis_time_s": [
+    64.0,
+    190.0
+  ],
+  "frequency_band_hz": [
+    0.4,
+    0.85
+  ],
+  "kynema_sgf_commit": "b33dcc7152ec99590078604fd0c3f4a875ed6318"
+}

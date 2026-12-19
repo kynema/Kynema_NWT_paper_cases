@@ -2,7 +2,8 @@
   "id": "stokes5/mesh_cph20",
   "family": "stokes5",
   "sweeps": [
-    "mesh"
+    "mesh",
+    "cfl"
   ],
   "wave_type": "StokesWaves",
   "wave_height_m": 0.3585,
@@ -29,6 +30,10 @@
   "dy_m": 0.01875,
   "dz_m": 0.01875,
   "aspect_ratio": 1,
+  "pressure_solver_smoothing": {
+    "mac_proj": 2,
+    "nodal_proj": 2
+  },
   "mesh_target_cells_per_height": 20,
   "cells_per_height": 19.12,
   "nominal_advective_cfl": 0.8,
@@ -62,5 +67,6 @@
   "frequency_band_hz": [
     0.4,
     0.85
-  ]
+  ],
+  "kynema_sgf_commit": "b33dcc7152ec99590078604fd0c3f4a875ed6318"
 }

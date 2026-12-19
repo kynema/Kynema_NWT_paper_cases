@@ -1,0 +1,75 @@
+{
+  "id": "linear/mesh_cph20",
+  "family": "linear",
+  "sweeps": [
+    "mesh"
+  ],
+  "wave_type": "LinearWaves",
+  "wave_height_m": 0.06366197723675814,
+  "wave_length_m": 4.0,
+  "water_depth_m": 4.0,
+  "ka": 0.049999999999999996,
+  "domain_lo_m": [
+    0.0,
+    -0.0125,
+    -4.0
+  ],
+  "domain_hi_m": [
+    48.0,
+    0.0125,
+    2.0
+  ],
+  "n_cell": [
+    3840,
+    2,
+    480
+  ],
+  "max_level": 2,
+  "dx_m": 0.003125,
+  "dy_m": 0.003125,
+  "dz_m": 0.003125,
+  "aspect_ratio": 1,
+  "pressure_solver_smoothing": {
+    "mac_proj": 2,
+    "nodal_proj": 2
+  },
+  "mesh_target_cells_per_height": 20,
+  "cells_per_height": 20.3718327157626,
+  "nominal_advective_cfl": 0.8,
+  "cfl_rate_estimate_per_s": 117.23470693000671,
+  "cfl_estimate_model": "2*max_phase(|u_surface|/dx + |w_surface|/dz)",
+  "cfl_rate_factor": 2.1,
+  "stability_multiplier": 1.0,
+  "effective_cfl_rate_factor": 2.1,
+  "cfl_rate_factor_source": "v3 linear runs, measured/estimated max CFL: cph1 8.88, cph2.5 8.22, cph5 3.72, cph10 2.08, cph20 >=1.55 (run ended before the plateau); F=2.1 from cph10, multipliers bring cph1/2.5/5 to an effective 9.03/8.4/3.78",
+  "initial_dt_model": "nominal_advective_cfl / (cfl_rate_factor * stability_multiplier * cfl_rate_estimate_per_s)",
+  "water_density_kg_m3": 1000.0,
+  "air_density_kg_m3": 1.204,
+  "water_dynamic_viscosity_Pa_s": 0.001002,
+  "air_dynamic_viscosity_Pa_s": 1.81e-05,
+  "u_peak_estimate_m_per_s": 0.13135925116434224,
+  "w_peak_estimate_m_per_s": 0.12510804967989592,
+  "time_stepping": "adaptive",
+  "initial_dt_s": 0.00324948465286669,
+  "stop_time_s": 192.0,
+  "sample_time_interval_s": 0.08,
+  "checkpoint_time_interval_s": 32.0,
+  "sample_x_m": [
+    8.0,
+    36.0
+  ],
+  "sample_points": 561,
+  "analysis_time_s": [
+    64.0,
+    190.0
+  ],
+  "frequency_band_hz": [
+    0.4,
+    0.85
+  ],
+  "kynema_sgf_commit": "b33dcc7152ec99590078604fd0c3f4a875ed6318",
+  "option_config": "b1f2_novof_beach_upwind",
+  "option_changes": [
+    "disable_vof_term_in_outlet_zone = true"
+  ]
+}

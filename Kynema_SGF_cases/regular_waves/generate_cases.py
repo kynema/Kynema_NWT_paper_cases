@@ -32,6 +32,12 @@ SAMPLE_TIME_S = 0.08
 # re-reflection have crossed the sampling line by ~55 s (group speed ~1.25 m/s).
 ANALYSIS_TIME_S = (64.0, 190.0)
 ASPECT_RATIOS = (1, 2, 4, 8)
+# Pressure-solver smoothing sweeps (MAC, nodal) for stretched cells. The AMReX default
+# (2 pre + 2 post) converges slowly at dx/dz >= 4; these values reduce the MLMG iterations
+# about threefold. Aspect ratios not listed use the default.
+SOLVER_SMOOTHING = {4: (8, 8), 8: (16, 8)}
+# All results were produced with this Kynema-SGF revision (kynema/kynema-sgf PR #2122 head).
+KYNEMA_SGF_COMMIT = "b33dcc7152ec99590078604fd0c3f4a875ed6318"
 CFLS = (0.1, 0.2, 0.5, 0.8, 1.0)
 CPH_TARGETS = (1, 2.5, 5, 10, 20)
 FAMILIES = {
@@ -45,6 +51,9 @@ FAMILIES = {
         # the cell size. Poorly resolved meshes need extra stability margin, keyed by
         # target cells per wave height. Calibration: v3 runs (kynema-sgf bdb43d8c,
         # realistic properties), max reported CFL over the run vs. the estimate.
+        # The CFL sweep is run at the cells-per-height target where the spatial error no
+        # longer masks the temporal error (cph5 for linear and Stokes 2nd).
+        "cfl_sweep_cph": 5,
         "cfl_rate_factor": 2.1,
         "stability_multipliers": {1: 4.3, 2.5: 4.0, 5: 1.8},
         "cfl_rate_factor_source": (
@@ -55,14 +64,47 @@ FAMILIES = {
     },
     "stokes5": {
         "wave_type": "StokesWaves",
+        "stokes_order": 5,
         "wave_height_m": 0.3585,
         "spacings": (0.375, 0.15, 0.075, 0.0375, 0.01875),
+        "cfl_sweep_cph": 20,
         "cfl_rate_factor": 1.9,
         "stability_multipliers": {1: 2.25},
         "cfl_rate_factor_source": (
             "v3 stokes5 runs, measured/estimated max CFL: cph1 4.17, cph2.5 1.84, cph5 1.56, "
             "cph10 1.69, cph20 1.67; F=1.9 from the well-resolved cases, multiplier brings "
             "cph1 to an effective 4.275"
+        ),
+    },
+    # Added steepnesses (reviewer request): one case inside each of the deep-water Stokes 2nd- and
+    # 3rd-order bands of Le Mehaute (1976), H/gT^2 = 0.0051 and 0.0101. Same wavelength, depth and
+    # period as above, so only the height (and with it the cells-per-height grids) changes.
+    "stokes2": {
+        "wave_type": "StokesWaves",
+        "stokes_order": 2,
+        "wave_height_m": WAVELENGTH * 0.10 / math.pi,  # ka = 0.10
+        # Twice the linear spacings: identical cells per height.
+        "spacings": (0.125, 0.05, 0.025, 0.0125, 0.00625),
+        "cfl_sweep_cph": 5,
+        "cfl_rate_factor": 1.9,
+        "stability_multipliers": {1: 2.25},
+        "cfl_rate_factor_source": (
+            "not calibrated for this height: stokes5 F=1.9 and cph1 multiplier 2.25 reused "
+            "(adaptive dt; initial_dt is only an estimate)"
+        ),
+    },
+    "stokes3": {
+        "wave_type": "StokesWaves",
+        "stokes_order": 3,
+        "wave_height_m": WAVELENGTH * 0.20 / math.pi,  # ka = 0.20
+        # cph 1.02, 2.38, 5.09, 10.2, 20.4 (cph2.5 is 1.5/14 m to satisfy the blocking factors).
+        "spacings": (0.25, 1.5 / 14, 0.05, 0.025, 0.0125),
+        "cfl_sweep_cph": 10,
+        "cfl_rate_factor": 1.9,
+        "stability_multipliers": {1: 2.25},
+        "cfl_rate_factor_source": (
+            "not calibrated for this height: stokes5 F=1.9 and cph1 multiplier 2.25 reused "
+            "(adaptive dt; initial_dt is only an estimate)"
         ),
     },
 }
@@ -114,18 +156,20 @@ def surface_velocities(family, count=8192):
 def case_specs():
     cases = []
     for family, wave in FAMILIES.items():
+        cfl_cph = wave["cfl_sweep_cph"]
         variants = [
             (f"mesh_cph{tag(cph)}", dx, 1, BASELINE_CFL,
-             ["mesh", "aspect_ratio", "cfl"] if cph == 5 else ["mesh"], cph)
+             ["mesh"] + (["aspect_ratio"] if cph == 5 else []) + (["cfl"] if cph == cfl_cph else []), cph)
             for cph, dx in zip(CPH_TARGETS, wave["spacings"])
         ]
-        baseline_dx = wave["spacings"][2]
+        baseline_dx = wave["spacings"][CPH_TARGETS.index(5)]
+        cfl_dx = wave["spacings"][CPH_TARGETS.index(cfl_cph)]
         variants.extend(
             (f"aspect_ratio_{ar}", baseline_dx, ar, BASELINE_CFL, ["aspect_ratio"], 5)
             for ar in ASPECT_RATIOS if ar != 1
         )
         variants.extend(
-            (f"cfl_{tag(cfl)}", baseline_dx, 1, cfl, ["cfl"], 5)
+            (f"cfl_{tag(cfl)}", cfl_dx, 1, cfl, ["cfl"], cfl_cph)
             for cfl in CFLS if cfl != BASELINE_CFL
         )
         k = 2 * math.pi / WAVELENGTH
@@ -159,6 +203,10 @@ def case_specs():
                 "dy_m": dx,
                 "dz_m": dz,
                 "aspect_ratio": ar,
+                "pressure_solver_smoothing": {
+                    "mac_proj": SOLVER_SMOOTHING.get(ar, (2, 2))[0],
+                    "nodal_proj": SOLVER_SMOOTHING.get(ar, (2, 2))[1],
+                },
                 "mesh_target_cells_per_height": cph,
                 "cells_per_height": wave["wave_height_m"] / dz,
                 "nominal_advective_cfl": cfl,
@@ -185,6 +233,7 @@ def case_specs():
                 "sample_points": 561,
                 "analysis_time_s": list(ANALYSIS_TIME_S),
                 "frequency_band_hz": [0.4, 0.85],
+                "kynema_sgf_commit": KYNEMA_SGF_COMMIT,
             })
     return cases
 
@@ -195,7 +244,13 @@ def numbers(values):
 
 def render_input(case):
     initial_dt = f"{case['initial_dt_s']:.16g}"
-    stokes_order = "OceanWaves.Wave1.order = 5\n" if case["family"] == "stokes5" else ""
+    order = FAMILIES[case["family"]].get("stokes_order")
+    stokes_order = f"OceanWaves.Wave1.order = {order}\n" if order else ""
+    smoothing = ""
+    if case["aspect_ratio"] in SOLVER_SMOOTHING:
+        mac, nodal = SOLVER_SMOOTHING[case["aspect_ratio"]]
+        smoothing = (f"mac_proj.num_pre_smooth = {mac}\nmac_proj.num_post_smooth = {mac}\n"
+                     f"nodal_proj.num_pre_smooth = {nodal}\nnodal_proj.num_post_smooth = {nodal}\n")
     text = f"""# Generated by generate_cases.py; see case.json for sweep and sampling metadata.
 # Adaptive dt: time.cfl is the solver's maximum CFL. initial_dt is the calibrated
 # estimate CFL / (factor * multiplier * orbital-velocity rate); see case.json.
@@ -222,7 +277,7 @@ nodal_proj.bottom_atol = 1e-14
 mac_proj.bottom_atol = 1e-14
 nodal_proj.bottom_solver = amg
 mac_proj.bottom_solver = amg
-
+{smoothing}
 OceanWaves.label = Wave1
 OceanWaves.Wave1.type = {case['wave_type']}
 {stokes_order}OceanWaves.Wave1.wave_height = {case['wave_height_m']:.16g}

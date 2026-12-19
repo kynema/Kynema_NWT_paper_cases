@@ -11,28 +11,32 @@
   "ka": 0.2815652415779852,
   "domain_lo_m": [
     0.0,
-    -0.3,
+    -0.075,
     -4.0
   ],
   "domain_hi_m": [
     48.0,
-    0.3,
+    0.075,
     2.0
   ],
   "n_cell": [
-    160,
+    640,
     2,
-    20
+    80
   ],
   "max_level": 2,
-  "dx_m": 0.075,
-  "dy_m": 0.075,
-  "dz_m": 0.075,
+  "dx_m": 0.01875,
+  "dy_m": 0.01875,
+  "dz_m": 0.01875,
   "aspect_ratio": 1,
-  "mesh_target_cells_per_height": 5,
-  "cells_per_height": 4.78,
+  "pressure_solver_smoothing": {
+    "mac_proj": 2,
+    "nodal_proj": 2
+  },
+  "mesh_target_cells_per_height": 20,
+  "cells_per_height": 19.12,
   "nominal_advective_cfl": 0.1,
-  "cfl_rate_estimate_per_s": 32.43857181584667,
+  "cfl_rate_estimate_per_s": 129.7542872633867,
   "cfl_estimate_model": "2*max_phase(|u_surface|/dx + |w_surface|/dz)",
   "cfl_rate_factor": 1.9,
   "stability_multiplier": 1.0,
@@ -46,7 +50,7 @@
   "u_peak_estimate_m_per_s": 0.9592375925049483,
   "w_peak_estimate_m_per_s": 0.6737827980868454,
   "time_stepping": "adaptive",
-  "initial_dt_s": 0.0016224998821204948,
+  "initial_dt_s": 0.0004056249705301237,
   "stop_time_s": 192.0,
   "sample_time_interval_s": 0.08,
   "checkpoint_time_interval_s": 32.0,
@@ -62,5 +66,6 @@
   "frequency_band_hz": [
     0.4,
     0.85
-  ]
+  ],
+  "kynema_sgf_commit": "b33dcc7152ec99590078604fd0c3f4a875ed6318"
 }

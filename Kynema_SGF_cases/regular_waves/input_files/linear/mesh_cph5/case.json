@@ -31,6 +31,10 @@
   "dy_m": 0.0125,
   "dz_m": 0.0125,
   "aspect_ratio": 1,
+  "pressure_solver_smoothing": {
+    "mac_proj": 2,
+    "nodal_proj": 2
+  },
   "mesh_target_cells_per_height": 5,
   "cells_per_height": 5.09295817894065,
   "nominal_advective_cfl": 0.8,
@@ -64,5 +68,6 @@
   "frequency_band_hz": [
     0.4,
     0.85
-  ]
+  ],
+  "kynema_sgf_commit": "b33dcc7152ec99590078604fd0c3f4a875ed6318"
 }

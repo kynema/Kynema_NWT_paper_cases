@@ -1,0 +1,76 @@
+{
+  "id": "stokes5/mesh_cph2p5",
+  "family": "stokes5",
+  "sweeps": [
+    "mesh"
+  ],
+  "wave_type": "StokesWaves",
+  "wave_height_m": 0.3585,
+  "wave_length_m": 4.0,
+  "water_depth_m": 4.0,
+  "ka": 0.2815652415779852,
+  "domain_lo_m": [
+    0.0,
+    -0.6,
+    -4.0
+  ],
+  "domain_hi_m": [
+    52.8,
+    0.6,
+    2.0
+  ],
+  "n_cell": [
+    88,
+    2,
+    10
+  ],
+  "max_level": 2,
+  "dx_m": 0.15,
+  "dy_m": 0.15,
+  "dz_m": 0.15,
+  "aspect_ratio": 1,
+  "pressure_solver_smoothing": {
+    "mac_proj": 2,
+    "nodal_proj": 2
+  },
+  "mesh_target_cells_per_height": 2.5,
+  "cells_per_height": 2.39,
+  "nominal_advective_cfl": 0.8,
+  "cfl_rate_estimate_per_s": 16.219285907923336,
+  "cfl_estimate_model": "2*max_phase(|u_surface|/dx + |w_surface|/dz)",
+  "cfl_rate_factor": 1.9,
+  "stability_multiplier": 1.0,
+  "effective_cfl_rate_factor": 1.9,
+  "cfl_rate_factor_source": "v3 stokes5 runs, measured/estimated max CFL: cph1 4.17, cph2.5 1.84, cph5 1.56, cph10 1.69, cph20 1.67; F=1.9 from the well-resolved cases, multiplier brings cph1 to an effective 4.275",
+  "initial_dt_model": "nominal_advective_cfl / (cfl_rate_factor * stability_multiplier * cfl_rate_estimate_per_s)",
+  "water_density_kg_m3": 1000.0,
+  "air_density_kg_m3": 1.204,
+  "water_dynamic_viscosity_Pa_s": 0.001002,
+  "air_dynamic_viscosity_Pa_s": 1.81e-05,
+  "u_peak_estimate_m_per_s": 0.9592375925049483,
+  "w_peak_estimate_m_per_s": 0.6737827980868454,
+  "time_stepping": "adaptive",
+  "initial_dt_s": 0.025959998113927917,
+  "stop_time_s": 192.0,
+  "sample_time_interval_s": 0.08,
+  "checkpoint_time_interval_s": 32.0,
+  "sample_x_m": [
+    8.0,
+    36.0
+  ],
+  "sample_points": 561,
+  "analysis_time_s": [
+    64.0,
+    190.0
+  ],
+  "frequency_band_hz": [
+    0.4,
+    0.85
+  ],
+  "kynema_sgf_commit": "b33dcc7152ec99590078604fd0c3f4a875ed6318",
+  "domain_growth_m": 4.8,
+  "option_config": "b2f1_vof_beach_upwind",
+  "option_changes": [
+    "beach 8 m factor 1, tank lengthened by 4.8 m"
+  ]
+}

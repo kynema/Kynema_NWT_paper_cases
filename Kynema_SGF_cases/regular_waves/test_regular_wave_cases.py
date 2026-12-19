@@ -10,9 +10,10 @@ import numpy as np
 
 from analyze_case import accuracy_metrics, analyze, main
 from generate_cases import (
-    AIR_DENSITY, AIR_VISCOSITY, CHECKPOINT_TIME_S, FAMILIES, WATER_DENSITY, WATER_VISCOSITY,
-    case_specs, generate, render_input, render_refinement,
+    AIR_DENSITY, AIR_VISCOSITY, CHECKPOINT_TIME_S, FAMILIES, SOLVER_SMOOTHING, WATER_DENSITY,
+    WATER_VISCOSITY, case_specs, generate, render_input, render_refinement,
 )
+import generate_option_cases
 
 
 def parameters(text):
@@ -28,9 +29,9 @@ class SweepTests(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = case_specs()
 
-    def test_sweeps_share_one_baseline_and_cover_requested_values(self):
-        self.assertEqual(len({case["id"] for case in self.cases}), 24)
-        for family in ("linear", "stokes5"):
+    def test_sweeps_share_baselines_and_cover_requested_values(self):
+        self.assertEqual(len({case["id"] for case in self.cases}), 48)
+        for family, wave in FAMILIES.items():
             cases = [case for case in self.cases if case["family"] == family]
             mesh = [case for case in cases if "mesh" in case["sweeps"]]
             aspect = [case for case in cases if "aspect_ratio" in case["sweeps"]]
@@ -38,11 +39,62 @@ class SweepTests(unittest.TestCase):
             self.assertEqual([case["mesh_target_cells_per_height"] for case in mesh], [1, 2.5, 5, 10, 20])
             self.assertEqual([case["aspect_ratio"] for case in aspect], [1, 2, 4, 8])
             self.assertEqual(sorted(case["nominal_advective_cfl"] for case in cfl), [0.1, 0.2, 0.5, 0.8, 1])
-            shared = [case for case in cases if len(case["sweeps"]) == 3]
-            self.assertEqual(len(shared), 1)
-            self.assertEqual(shared[0]["mesh_target_cells_per_height"], 5)
-            self.assertEqual(len({case["dx_m"] for case in aspect + cfl}), 1)
-            self.assertEqual(len({case["dy_m"] for case in aspect + cfl}), 1)
+            # The aspect-ratio sweep stretches the cph5 mesh; the CFL sweep runs on the family's
+            # cfl_sweep_cph mesh. Both baselines are mesh-sweep runs, not duplicates.
+            self.assertEqual(aspect[0]["id"], f"{family}/mesh_cph5")
+            baseline = next(case for case in cfl if case["nominal_advective_cfl"] == 0.8)
+            self.assertEqual(baseline["id"], f"{family}/mesh_cph{wave['cfl_sweep_cph']}")
+            self.assertEqual(len({case["dx_m"] for case in aspect}), 1)
+            self.assertEqual(len({case["dx_m"] for case in cfl}), 1)
+            self.assertEqual(len({case["dy_m"] for case in cfl}), 1)
+            self.assertEqual({case["mesh_target_cells_per_height"] for case in cfl}, {wave["cfl_sweep_cph"]})
+
+    def test_stretched_cells_get_extra_pressure_smoothing(self):
+        for case in self.cases:
+            with self.subTest(case=case["id"]):
+                p = parameters(render_input(case))
+                mac, nodal = SOLVER_SMOOTHING.get(case["aspect_ratio"], (None, None))
+                for proj, sweeps in (("mac_proj", mac), ("nodal_proj", nodal)):
+                    for stage in ("pre", "post"):
+                        key = f"{proj}.num_{stage}_smooth"
+                        if sweeps is None:
+                            self.assertNotIn(key, p)
+                        else:
+                            self.assertEqual(int(p[key]), sweeps)
+
+    def test_option_cases_differ_from_reference_in_one_option(self):
+        expected = {
+            "b2f1_vof_beach_upwind": {"OceanWaves.Wave1.numerical_beach_length",
+                                      "OceanWaves.Wave1.numerical_beach_length_factor",
+                                      "geometry.prob_hi", "amr.n_cell"},
+            "b1f2_novof_beach_upwind": {"OceanWaves.Wave1.disable_vof_term_in_outlet_zone"},
+            "b1f2_vof_outflow_upwind": {"OceanWaves.Wave1.numerical_beach_length",
+                                        "OceanWaves.Wave1.numerical_beach_length_factor",
+                                        "OceanWaves.Wave1.relax_zone_out_length",
+                                        "xhi.type", "xhi.density", "zhi.type"},
+            "b1f2_vof_beach_minmod": {"incflo.mflux_type"},
+        }
+        cases = [case for case in self.cases
+                 if case["family"] in ("linear", "stokes5") and "mesh" in case["sweeps"]]
+        self.assertEqual(len(cases), 10)
+        for config, keys in expected.items():
+            for case in cases:
+                with self.subTest(config=config, case=case["id"]):
+                    deck, box, meta = generate_option_cases.variant(case, config)
+                    ref, alt = parameters(render_input(case)), parameters(deck)
+                    changed = {key for key in set(ref) | set(alt) if ref.get(key) != alt.get(key)}
+                    self.assertEqual(changed, keys)
+                    self.assertEqual(meta["option_config"], config)
+                    if config == "b2f1_vof_beach_upwind":
+                        growth = meta["domain_growth_m"]
+                        self.assertGreaterEqual(growth, case["wave_length_m"])
+                        self.assertEqual(float(alt["OceanWaves.Wave1.numerical_beach_length"]),
+                                         2 * case["wave_length_m"])
+                        hi = float(alt["geometry.prob_hi"].split()[0])
+                        self.assertAlmostEqual(hi, case["domain_hi_m"][0] + growth)
+                        self.assertAlmostEqual(np.fromstring(box.splitlines()[2], sep=" ")[3], hi)
+                    else:
+                        self.assertEqual(box, render_refinement(case))
 
     def test_rendered_geometry_resolution_refinement_and_sampling(self):
         for case in self.cases:
@@ -128,7 +180,7 @@ class SweepTests(unittest.TestCase):
 
     def test_timesteps_preserve_cfl_and_match_solver_vof_convention(self):
         phase = np.linspace(0, 2 * np.pi, 65536, endpoint=False)
-        for family in ("linear", "stokes5"):
+        for family in FAMILIES:
             cases = [case for case in self.cases if case["family"] == family]
             mesh = [case for case in cases if "mesh" in case["sweeps"]]
             # With a fixed well-resolved factor, dt scales with dx apart from the
@@ -173,7 +225,7 @@ class SweepTests(unittest.TestCase):
             generate(root)
             second = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
             self.assertEqual(first, second)
-            self.assertEqual(len(list(root.rglob("input.inp"))), 24)
+            self.assertEqual(len(list(root.rglob("input.inp"))), 48)
             for path in root.rglob("case.json"):
                 case = json.loads(path.read_text())
                 self.assertTrue((path.parent / "static_box.txt").is_file())

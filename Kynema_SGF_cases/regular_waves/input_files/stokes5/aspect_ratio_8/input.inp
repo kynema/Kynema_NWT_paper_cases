@@ -24,6 +24,10 @@ nodal_proj.bottom_atol = 1e-14
 mac_proj.bottom_atol = 1e-14
 nodal_proj.bottom_solver = amg
 mac_proj.bottom_solver = amg
+mac_proj.num_pre_smooth = 16
+mac_proj.num_post_smooth = 16
+nodal_proj.num_pre_smooth = 8
+nodal_proj.num_post_smooth = 8
 
 OceanWaves.label = Wave1
 OceanWaves.Wave1.type = StokesWaves
