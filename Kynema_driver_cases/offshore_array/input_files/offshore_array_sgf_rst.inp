@@ -18,19 +18,34 @@ time.cfl              =   0.95         # CFL factor
 #.......................................#
 io.restart_file               =  ../chk46000
 # Use only a checkpoint from a run with the same +1.5 m/s mean current.
-time.plot_interval            =  50       # Steps between plot files
+time.plot_interval            =  -1
+time.plot_time_interval       =  10.0     # 3D snapshots; ~1.8 GB each with the reduced outputs (~0.65 TB total)
 time.checkpoint_interval      =  1000       # Steps between checkpoint files
-io.outputs = density velocity p vof ow_levelset ow_velocity w2a_levelset w2a_velocity levelset reference_pressure
+io.output_default_variables = 0
+io.outputs = velocity vof p
+io.int_outputs = iblank_cell
 
 # Incident-field registration checks for the Morison comparison (see ../morison/README.md).
-incflo.post_processing = sampling
+incflo.post_processing = sampling video
 sampling.output_frequency = 5
 sampling.output_format = ascii
 sampling.labels = morison_registration
 sampling.fields = ow_velocity ow_levelset velocity vof
 sampling.morison_registration.type = ProbeSampler
-sampling.morison_registration.probe_location_file = input_files/morison_registration_points.txt
+sampling.morison_registration.probe_location_file = morison_registration_points.txt
 sampling.morison_registration.snap_to_cell_center = false
+
+# Free-surface elevation over the whole array for videos: 301 x 301 points (5 m), every 0.5 s
+# (~24 frames per peak period). About 4 MB per frame, ~32 GB for 3675 s.
+video.type = Sampling
+video.output_time_interval = 0.5
+video.output_format = netcdf
+video.labels = surface
+video.fields = velocity
+video.surface.type = FreeSurfaceSampler
+video.surface.plane_start = -749. -749. 0.
+video.surface.plane_end   =  749.  749. 0.
+video.surface.plane_num_points = 301 301
 
 OceanWaves.label = W2A1
 OceanWaves.W2A1.type = W2AWaves
@@ -43,9 +58,9 @@ OceanWaves.W2A1.numerical_beach_length=240
 OceanWaves.W2A1.numerical_beach_length_factor=1.5
 OceanWaves.W2A1.relax_zone_length_y=240
 # These variables should change with resolution in z
-OceanWaves.W2A1.number_interp_points_in_z = 50
-OceanWaves.W2A1.interp_spacing_at_surface = 1.
-OceanWaves.W2A1.number_interp_above_surface = 7
+OceanWaves.W2A1.number_interp_points_in_z = 70
+OceanWaves.W2A1.interp_spacing_at_surface = 0.5
+OceanWaves.W2A1.number_interp_above_surface = 24   # 24 x 0.5 m = 12 m: covers crests to the top of the fine band
 OceanWaves.W2A1.initialize_wave_field = false
 
 OceanWaves.W2A1.HOS_domain_offset_x = -750
@@ -85,19 +100,19 @@ ICNS.reconstruct_true_pressure = true
 #        ADAPTIVE MESH REFINEMENT       #
 #.......................................#
 amr.n_cell              = 128 128 16
-amr.max_level = 2
+amr.max_level = 3   # level 3 (dx 1.46 m, dz 0.73 m) only in the free-surface band (refine0)
 amr.blocking_factor_z = 4
 
 tagging.labels = refine0 refine1
 tagging.refine0.type = GeometryRefinement
 tagging.refine0.shapes = b1
 tagging.refine0.min_level  = 0
-tagging.refine0.max_level  = 1
+tagging.refine0.max_level  = 2
 tagging.refine0.b1.type = box                 
-tagging.refine0.b1.origin = -750. -750. -6
+tagging.refine0.b1.origin = -750. -750. -9
 tagging.refine0.b1.xaxis = 1500. 0.0 0.0
 tagging.refine0.b1.yaxis = 0.0 1500. 0.0
-tagging.refine0.b1.zaxis = 0.0 0.0   12.
+tagging.refine0.b1.zaxis = 0.0 0.0   21.   # finest band -9..+12 m: crests to ~8 m need >= 4 m headroom; troughs are shallower
 
 tagging.refine1.type = GeometryRefinement
 tagging.refine1.shapes = c1 c2 c3 c4
@@ -105,20 +120,20 @@ tagging.refine1.min_level  = 0
 tagging.refine1.max_level  = 1
 tagging.refine1.c1.type = cylinder
 tagging.refine1.c1.start = -390.0 -390.0 -60.0
-tagging.refine1.c1.end = -390.0 -390.0 22.0
-tagging.refine1.c1.outer_radius = 21.
+tagging.refine1.c1.end = -390.0 -390.0 26.0
+tagging.refine1.c1.outer_radius = 45.
 tagging.refine1.c2.type = cylinder
 tagging.refine1.c2.start = -390.0 390.0 -60.0
-tagging.refine1.c2.end = -390.0 390.0 22.0
-tagging.refine1.c2.outer_radius = 21.
+tagging.refine1.c2.end = -390.0 390.0 26.0
+tagging.refine1.c2.outer_radius = 45.
 tagging.refine1.c3.type = cylinder
 tagging.refine1.c3.start = 390.0 -390.0 -60.0
-tagging.refine1.c3.end = 390.0 -390.0 22.0
-tagging.refine1.c3.outer_radius = 21.
+tagging.refine1.c3.end = 390.0 -390.0 26.0
+tagging.refine1.c3.outer_radius = 45.
 tagging.refine1.c4.type = cylinder
 tagging.refine1.c4.start = 390.0 390.0 -60.0
-tagging.refine1.c4.end = 390.0 390.0 22.0
-tagging.refine1.c4.outer_radius = 21.
+tagging.refine1.c4.end = 390.0 390.0 26.0
+tagging.refine1.c4.outer_radius = 45.
 
 
 # add refinement boxes for each jacket

@@ -142,8 +142,9 @@ Both [fresh](../input_files/offshore_array_sgf.inp) and
 [restart](../input_files/offshore_array_sgf_rst.inp) inputs now save 12 point
 probes every five SGF steps: three depths (-2, -15, -40 m) at each jacket center.
 They record `ow_velocity`, `ow_levelset`, CFD `velocity`, and `vof` in ASCII.
-The [point file](../input_files/morison_registration_points.txt) is relative to
-the case working directory, like the existing mesh paths. Keep actual sample
+The [point file](../input_files/morison_registration_points.txt) is named without
+a directory, like the mesh and YAML paths: copy it into the run directory with the
+other `input_files/` contents. Keep actual sample
 times: the coupled solver uses adaptive stepping.
 
 Use the **`ow_*` target fields**, not structure-disturbed CFD velocity, to verify
