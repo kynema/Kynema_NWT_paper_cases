@@ -45,22 +45,48 @@ boundary layer forms under the current in either solver.
 Sampled `velocity` and `ow_velocity` are total wave + current. Do not add the
 current again, and keep SeaState `CurrMod=0`.
 
+## SGF grid
+
+| Level | dx, dy | dz | Where | Cells (approx.) |
+|---|---|---|---|---|
+| 0 | 5.86 m | 2.93 m | whole domain, seabed to top | 2.1 M |
+| 1 | 2.93 m | 1.46 m | z about -13 to +16 m, plus a 45 m radius cylinder at each jacket (full depth) | 5.5 M |
+| 2 | 1.46 m | 0.73 m | free-surface band, z about -10 to +13 m (box -9 to +12) | 33.6 M |
+
+The finest band gives about 8 cells per Hs and 150 cells per peak wavelength.
+Crests of 7–8 m keep about 5 m below the top of level 2; the periodic-ocean
+case went unstable when the finest level ended about one cell above the crests.
+
+The base grid is 5.86 m × 2.93 m everywhere so that motion below the band is
+resolved: at the peak, kd ≈ 1.7, and the waves cross about 1000 m of this grid
+before reaching the jackets. This costs about 1 M cells over a coarser base with
+one more level.
+
+The relaxation zones are 240 m (about one peak wavelength) on x_lo, y_lo and
+y_hi, with a 240 m beach at x_hi and `numerical_beach_length_factor = 2.0`. That
+is the configuration with 2–4 % reflection in the regular-wave study.
+
 ## Running
 
 The driver resolves every path against the working directory. Copy the contents
 of `input_files/` into the run directory:
 
+Both runs go on Kestrel `gpu-h100` nodes (4 H100s each), with one rank per GPU,
+as in the irregular-wave production runs. For the hybrid run on 2 nodes:
+
 ```bash
 mkdir -p run_hybrid && cp input_files/* run_hybrid/
-cd run_hybrid && srun kynema_driver --sgf NS --ugf NU offshore_array.yaml
+cd run_hybrid && srun -N 2 -n 8 --gpus-per-node=4 --gpu-bind=closest kynema_driver --sgf 4 --ugf 4 offshore_array.yaml
 ```
 
-`--ugf NU` is split evenly over the four jackets; `ugf_procs` in the YAML sets
-an uneven split. The SGF-only run uses the standalone SGF executable:
+The driver gives SGF the first `--sgf` ranks and UGF the last `--ugf` ranks,
+split evenly over the four jackets (`ugf_procs` in the YAML sets an uneven split).
+Here, SGF has node 1 and each jacket has one GPU on node 2. The SGF-only run uses
+the standalone SGF executable on one node:
 
 ```bash
 mkdir -p run_sgf_only && cp input_files/* run_sgf_only/
-cd run_sgf_only && srun kynema_sgf offshore_array_sgf_only.inp
+cd run_sgf_only && srun -N 1 -n 4 --gpus-per-node=4 --gpu-bind=closest kynema_sgf offshore_array_sgf_only.inp
 ```
 
 Both runs read the HOS modes from
@@ -68,6 +94,53 @@ Both runs read the HOS modes from
 
 The `_rst` decks are examples of restart inputs. They match the fresh decks
 except for the restart lines, and point at a checkpoint that has to be set.
+
+### Before the long runs: 100-step solver test
+
+The decks keep the original hypre settings: `nodal_proj.max_coarsening_level = 0`
+and `mac_proj.max_coarsening_level = 1`, with a hypre bottom solver. With the
+256 × 256 × 32 base, the nodal bottom solve is therefore a 2.1 M-cell hypre solve
+every step. The irregular-wave reruns on SGF main converged in about 13 MAC and
+28 nodal iterations with full coarsening and the native AMG bottom solver:
+
+```text
+# remove nodal_proj.max_coarsening_level and mac_proj.max_coarsening_level
+nodal_proj.bottom_solver = amg
+mac_proj.bottom_solver = amg
+nodal_proj.bottom_atol = 1e-14
+```
+
+Run 100 steps of the SGF-only deck with each setting (`time.max_step = 100`),
+and compare MAC/nodal iterations and s/step. Then repeat with the hybrid case,
+whose overset masking may behave differently, before choosing.
+
+### Test: starting from the HOS wave field
+
+The production decks start flat (`initialize_wave_field = false`), so the waves
+take about 240 s to fill the domain. `offshore_array_waveinit.yaml` and
+`offshore_array_sgf_waveinit.inp` run the hybrid case for 60 s with SGF starting
+from the HOS field at t = 0. Everything else matches the production deck, except
+that plotfiles are written every 2 s.
+
+```bash
+mkdir -p run_waveinit && cp input_files/* run_waveinit/
+cd run_waveinit && srun -N 2 -n 8 --gpus-per-node=4 --gpu-bind=closest kynema_driver --sgf 4 --ugf 4 offshore_array_waveinit.yaml
+```
+
+UGF has no initial condition for an HOS field, so each jacket starts flat with
+the 1.5 m/s current. At t = 0 its overset boundary (r = 38.7 m) receives waves of
+a few metres from SGF. The HOS ramp (Ta = 122.5 s) only phases in the nonlinear
+terms; the linear waves are already full height at t = 0. The test shows whether
+the hybrid run survives that jump. Things to watch in the first 10–20 s:
+
+- UGF pressure and VOF iteration counts, and the dt history;
+- `jacketN_forces.dat`, for a start-up spike and how fast it decays;
+- VOF in the Exodus output near the overset boundary.
+
+If the jump is too large, UGF can read its starting fields from its input mesh
+(`input_variables_from_mesh`). That would need one mesh file per jacket holding
+VOF, velocity and pressure sampled from SGF at t = 0 on the translated UGF nodes.
+The jacket regions would then match SGF from the first step.
 
 ## Output and videos
 
@@ -114,6 +187,26 @@ For the HydroDyn bundle (`hydrodyn/README.md`):
 
 Change `seastate.output_format` to `native` if the build lacks netCDF.
 
+## Analysis window and expected accuracy
+
+- **Start-up:** the domain starts flat (`initialize_wave_field = false`) and fills
+  from the zones. At the downstream jackets, with the current, waves at the peak
+  arrive after about 70 s, at twice the peak frequency after about 140 s and at
+  three times after about 190 s. Exclude the first 240 s from statistics, as the
+  HydroDyn and Morison scripts already do by default.
+- **Accuracy:** bulk statistics (Hs, the spectrum near the peak) should hold
+  across the array. Waves at 3–6 times the peak wavenumber (25–50 cells per
+  wavelength) will decay. The largest individual crests, and peak loads tied to
+  them, will be under-predicted: in the irregular tank, the two largest crests
+  were 16–23 % low even at 16 cells per Hs.
+- **Jacket placement:** each jacket is 120 m (about half a peak wavelength) from
+  a zone edge. The upstream pair (x = -390 m) sees nearly the prescribed HOS
+  field. The downstream pair (x = +390 m) is 120 m ahead of the beach, where
+  reflection is strongest. Compare `velocity` with `ow_velocity` in the
+  `seastate` samples to see how far each jacket's incident field departs from HOS.
+- **Record length:** 3675 s is about 300 peak periods (3435 s after start-up).
+  That is enough for Hs and spectra, but thin for extremes.
+
 ## Mesh (`jacket_mesh.exo`, 2026-12-21)
 
 `jacket_mesh.exo` (144 MB) is not in Git, because GitHub rejects files over
@@ -129,4 +222,4 @@ The mesh has 3.29 M cells: 2.80 M tets, 0.43 M hexes and 0.06 M pyramids, on
 - There are no zero or negative volumes. The hex minimum scaled Jacobian is 0.991,
   and the tet minimum normalized quality is 0.05 (median 0.70).
 - In the z 53–69 band, the outer hex layer has dz ≈ 0.36 m and dh of 0.8–1.3 m,
-  against SGF level 3 with dx of 1.46 m and dz of 0.73 m.
+  against SGF level 2 with dx of 1.46 m and dz of 0.73 m.

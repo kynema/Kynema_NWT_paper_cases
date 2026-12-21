@@ -1,0 +1,23 @@
+# TEST: hybrid start from the HOS wave field (SGF only; UGF starts flat). See README.
+
+kynema_driver:
+  kynema_ugf_inp:
+    - platform1_ugf.yaml
+    - platform2_ugf.yaml
+    - platform3_ugf.yaml
+    - platform4_ugf.yaml
+  kynema_sgf_inp: offshore_array_sgf_waveinit.inp
+  max_time: 60
+  additional_picard_iterations: 2
+
+  ugf_vars:
+    - volume_of_fluid
+    - velocity
+    - density
+    - pressure
+  sgf_cell_vars:
+    - vof
+    - velocity
+    - density
+  sgf_node_vars:
+    - p
