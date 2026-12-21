@@ -41,7 +41,7 @@
   "cfl_rate_factor": 2.1,
   "stability_multiplier": 1.8,
   "effective_cfl_rate_factor": 3.7800000000000002,
-  "cfl_rate_factor_source": "v3 linear runs, measured/estimated max CFL: cph1 8.88, cph2.5 8.22, cph5 3.72, cph10 2.08, cph20 >=1.55 (run ended before the plateau); F=2.1 from cph10, multipliers bring cph1/2.5/5 to an effective 9.03/8.4/3.78",
+  "cfl_rate_factor_source": "planning estimate from preliminary runs; F=2.1, multipliers for cph1/2.5/5",
   "initial_dt_model": "nominal_advective_cfl / (cfl_rate_factor * stability_multiplier * cfl_rate_estimate_per_s)",
   "water_density_kg_m3": 1000.0,
   "air_density_kg_m3": 1.204,

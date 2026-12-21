@@ -26,7 +26,7 @@ AIR_VISCOSITY = 1.81e-5
 # simulated time, converted to a step interval (fixed dt).
 CHECKPOINT_TIME_S = 32.0
 # Free-surface sampler cadence: ~0.08 s keeps >2x margin below the Nyquist interval
-# of the 5th harmonic (~0.16 s at 0.625 Hz) while halving the old 0.04 s output.
+# of the 5th harmonic (~0.16 s at 0.625 Hz).
 SAMPLE_TIME_S = 0.08
 # Default analysis window: waves are initialized at t=0; beach reflections and one
 # re-reflection have crossed the sampling line by ~55 s (group speed ~1.25 m/s).
@@ -49,18 +49,14 @@ FAMILIES = {
         # F is the measured/estimated CFL ratio of well-resolved runs: the estimate
         # ignores faster air motion near the interface. With F fixed, dt scales with
         # the cell size. Poorly resolved meshes need extra stability margin, keyed by
-        # target cells per wave height. Calibration: v3 runs (kynema-sgf bdb43d8c,
-        # realistic properties), max reported CFL over the run vs. the estimate.
+        # target cells per wave height. initial_dt is a planning estimate only: the wave
+        # field is initialized, so the adaptive solver does not use it.
         # The CFL sweep is run at the cells-per-height target where the spatial error no
         # longer masks the temporal error (cph5 for linear and Stokes 2nd).
         "cfl_sweep_cph": 5,
         "cfl_rate_factor": 2.1,
         "stability_multipliers": {1: 4.3, 2.5: 4.0, 5: 1.8},
-        "cfl_rate_factor_source": (
-            "v3 linear runs, measured/estimated max CFL: cph1 8.88, cph2.5 8.22, cph5 3.72, "
-            "cph10 2.08, cph20 >=1.55 (run ended before the plateau); F=2.1 from cph10, "
-            "multipliers bring cph1/2.5/5 to an effective 9.03/8.4/3.78"
-        ),
+        "cfl_rate_factor_source": "planning estimate from preliminary runs; F=2.1, multipliers for cph1/2.5/5",
     },
     "stokes5": {
         "wave_type": "StokesWaves",
@@ -70,11 +66,7 @@ FAMILIES = {
         "cfl_sweep_cph": 20,
         "cfl_rate_factor": 1.9,
         "stability_multipliers": {1: 2.25},
-        "cfl_rate_factor_source": (
-            "v3 stokes5 runs, measured/estimated max CFL: cph1 4.17, cph2.5 1.84, cph5 1.56, "
-            "cph10 1.69, cph20 1.67; F=1.9 from the well-resolved cases, multiplier brings "
-            "cph1 to an effective 4.275"
-        ),
+        "cfl_rate_factor_source": "planning estimate from preliminary runs; F=1.9, multiplier for cph1",
     },
     # Added steepnesses (reviewer request): one case inside each of the deep-water Stokes 2nd- and
     # 3rd-order bands of Le Mehaute (1976), H/gT^2 = 0.0051 and 0.0101. Same wavelength, depth and

@@ -42,7 +42,7 @@
   "cfl_rate_factor": 1.9,
   "stability_multiplier": 1.0,
   "effective_cfl_rate_factor": 1.9,
-  "cfl_rate_factor_source": "v3 stokes5 runs, measured/estimated max CFL: cph1 4.17, cph2.5 1.84, cph5 1.56, cph10 1.69, cph20 1.67; F=1.9 from the well-resolved cases, multiplier brings cph1 to an effective 4.275",
+  "cfl_rate_factor_source": "planning estimate from preliminary runs; F=1.9, multiplier for cph1",
   "initial_dt_model": "nominal_advective_cfl / (cfl_rate_factor * stability_multiplier * cfl_rate_estimate_per_s)",
   "water_density_kg_m3": 1000.0,
   "air_density_kg_m3": 1.204,

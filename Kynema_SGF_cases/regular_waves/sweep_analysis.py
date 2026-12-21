@@ -19,7 +19,7 @@ time, MPI ranks) and, if --resources is given, node counts (node_hours = nodes *
 
 Usage:
   python3 sweep_analysis.py RUNS [--resources input_files/run_resources.csv]
-                                 [--output plotting_outputs/sweep_metrics.csv]
+                                 [--output data/sweep_metrics.csv]
 """
 
 import argparse
@@ -132,7 +132,7 @@ def main(argv=None):
     parser.add_argument("runs", type=Path, help="root of the run directories (layout of input_files/)")
     parser.add_argument("--inputs", type=Path, default=ROOT / "input_files")
     parser.add_argument("--resources", type=Path, help="CSV with columns id, nodes")
-    parser.add_argument("--output", type=Path, default=ROOT / "plotting_outputs" / "sweep_metrics.csv")
+    parser.add_argument("--output", type=Path, default=ROOT / "data" / "sweep_metrics.csv")
     args = parser.parse_args(argv)
 
     nodes = {}

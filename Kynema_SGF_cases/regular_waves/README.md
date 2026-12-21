@@ -28,13 +28,11 @@ There is no unique maximum height for "linear." Here the explicit criterion is
 **ka <= 0.05**, selecting the largest H for the retained wavelength under that
 criterion. In deep water the leading second harmonic is approximately ka/2 =
 2.5% of the fundamental, while nonlinear phase-speed corrections are O(ka^2).
-This increases the old linear height by about 2.49 times without making it a
-steep-wave case. A stricter linearity tolerance would require a smaller H.
+This is not a steep-wave case; a stricter linearity tolerance would require a smaller H.
 Residual weak nonlinearity can still produce an accuracy floor relative to an
 Airy target, especially over a long propagation distance.
 
-Depth is reduced from 18 m to one wavelength: kd = 2*pi, still effectively
-deep water. The upper boundary is z=2 m, well above the waves. Both the bottom
+The depth is one wavelength: kd = 2*pi, effectively deep water. The upper boundary is z=2 m, well above the waves. Both the bottom
 and upper air boundary use slip walls, permitting tangential flow while
 preventing penetration. Generation occupies x=0--4 m, and a one-wavelength
 (4 m) numerical beach occupies x=44--48 m with length factor 2. The factor
@@ -79,23 +77,17 @@ The diffusion scheme is left at the solver default (`incflo.diffusion_type`
 is not set), so viscous terms do not enter the explicit timestep limit.
 
 Both projections use the native AMG bottom solver
-(`nodal_proj.bottom_solver = amg`, `mac_proj.bottom_solver = amg`). With the
-default bottom solver the nodal projection did not converge on the two-cell
-periodic span: linear/mesh_cph1 hit the 200-iteration cap on every solve from
-the initial projection onward. With AMG it converges in 8--11 iterations (MAC
-11--15) on the same grid, matching an 8-cell-span grid with the default solver.
-Semicoarsening made both solves slower (nodal 63--124 iterations) and
-`do_nsolve` had no effect, so neither is used.
+(`nodal_proj.bottom_solver = amg`, `mac_proj.bottom_solver = amg`). The default
+bottom solver does not converge on the two-cell periodic span; with AMG the
+nodal projection converges in about 8--11 iterations and the MAC projection in
+about 11--15.
 
-Stretched cells slow the multigrid smoother. At aspect ratios 4 and 8 the
-default two pre- and post-smoothing sweeps needed 45--166 MAC and 12--45 nodal
-iterations per solve. The aspect-ratio 4 cases therefore use 8 sweeps in both
-projections (`mac_proj.num_pre_smooth`, `num_post_smooth` and the `nodal_proj`
+Stretched cells slow the multigrid smoother. The aspect-ratio 4 cases therefore
+use 8 pre- and post-smoothing sweeps in both projections
+(`mac_proj.num_pre_smooth`, `num_post_smooth` and the `nodal_proj`
 equivalents), and the aspect-ratio 8 cases 16 MAC and 8 nodal sweeps
-(`SOLVER_SMOOTHING` in `generate_cases.py`). This cut the iteration counts about
-threefold and the time per step by 26--70%; it does not change the converged
-solution. Even so, the pressure solve takes 89--96% of the run time at these
-aspect ratios.
+(`SOLVER_SMOOTHING` in `generate_cases.py`). The smoothing changes the cost
+of each solve, not the converged solution.
 
 ### Fluid properties
 
@@ -167,73 +159,42 @@ C_est = 2 dt max_phase (|u_surface|/dx + |w_surface|/dz).
 **Time stepping is adaptive** (`time.fixed_dt = -1`): the solver sets each
 dt so its reported CFL equals `time.cfl` (the requested CFL), starting from a
 tenth of that dt and growing at most 10% per step (solver defaults
-`init_shrink = 0.1`, `max_dt_growth = 0.1`). `time.initial_dt` records the
-calibrated estimate below; the solver only uses it when the initial velocity
-is zero, but it documents the expected dt and sizes the runs. The orbital
-estimate ignores the air above the interface, which moves faster than the
-water, so the estimate is
+`init_shrink = 0.1`, `max_dt_growth = 0.1`). `time.initial_dt` records a
+planning estimate; the solver uses it only when the initial velocity is zero,
+which never happens here because the wave field is initialized, so it does
+not affect the results. The estimate is
 
 ```text
 initial_dt = C_requested / (F * S(cph) * estimated_rate),
 ```
 
-which targets the solver-reported **maximum** CFL. F is a per-family
-factor measured on well-resolved runs; because it is fixed, dt scales with the
-cell size there. Poorly resolved meshes need an additional stability multiplier
-S, keyed by target cells per wave height (1 elsewhere). Calibration used the v3
-runs (kynema-sgf `bdb43d8c`, realistic properties), with the measured maximum
-CFL over the run divided by the estimate at the run's dt:
-
-| Target H/dz | linear ratio | stokes5 ratio |
-|---:|---:|---:|
-| 1 | 8.88 | 4.17 |
-| 2.5 | 8.22 | 1.84 |
-| 5 | 3.72 | 1.56 |
-| 10 | 2.08 | 1.69 |
-| 20 | >= 1.55 (run ended before the plateau) | 1.67 |
-
-Chosen values: **linear F = 2.1** with S = 4.3, 4.0, 1.8 at H/dz targets 1,
-2.5, 5 (effective 9.03, 8.4, 3.78); **stokes5 F = 1.9** with S = 2.25 at target
-1 (effective 4.275). Predicted maximum CFLs at the 0.8 target are about
-0.78--0.79 for the multiplier cases, 0.79 for linear cph10, 0.66--0.78 for
-well-resolved stokes5, and at most 0.8 for linear cph20 by trend (unconfirmed).
-The CFL-sweep and aspect-ratio cases use the multiplier of their baseline
-mesh. The Stokes 2nd and 3rd cases reuse the Stokes 5th values without
-calibration; with adaptive dt this affects only the initial estimate. The reported CFL
-rises from its startup value to a plateau after the waves reach the beach (from
-about 24 s for stokes5 and 45--55 s for linear). With the uncorrected estimate
-(F = 1) at nominal CFL 0.5, both cph1 cases went unstable within seconds. Linear velocities
-are evaluated on the Airy surface with finite-depth vertical dependence.
-Stokes5 planning velocities use the deep-water limit of Fenton's fifth-order,
-H-based expansion evaluated on its surface. At kd=2*pi this is an appropriate
-planning approximation; **accuracy references do not use that approximation**.
-Phase maxima are sampled over 8192 points. The solver also checks bulk velocity
-Courant numbers; its doubled interface rate is expected to dominate here.
-This is not phase-speed Courant number c*dt/dx.
-
-With fixed timesteps calibrated this way (v5), the cph1 cases and
-linear/mesh_cph2p5 ran stably near CFL 0.8, but finer meshes went unstable
-well before their convective CFL reached 0.8 (linear cph10 diverged at step 2;
-stokes5 cph5--cph20 developed CFL bursts of 7--10). A short dt scan showed
-stokes5/mesh_cph10 going unstable after 6--8 s at fixed dt giving CFL of only
-about 0.67--0.87 before the burst. Adaptive stepping limits the reported CFL,
-but whether CFL 0.8 is stable on the finer meshes must be checked in the logs;
-the CFL=1 cases sit at the VOF limit.
+with a per-family factor F (linear 2.1, Stokes 1.9) for the faster air motion
+near the interface that the orbital estimate ignores, and a stability
+multiplier S on the coarsest meshes (linear 4.3, 4.0, 1.8 at cph 1, 2.5, 5;
+Stokes 2.25 at cph1; 1 elsewhere). Linear velocities are evaluated on the Airy
+surface with finite-depth vertical dependence; Stokes planning velocities use
+the deep-water limit of Fenton's fifth-order, H-based expansion. **Accuracy
+references do not use that approximation.** The reported CFL rises from its
+startup value to the requested value after the waves reach the beach (from
+about 24 s for Stokes 5th and 45--55 s for linear), before the 64 s start of
+the analysis window. The solver also checks bulk velocity Courant numbers; its
+doubled interface rate dominates here. This is not the phase-speed Courant
+number c*dt/dx. The CFL=1 cases sit at the VOF stability limit.
 
 The conventions and target-field sampling options were checked against
 [Kynema-SGF's CFL calculation](https://github.com/kynema/kynema-sgf/blob/main/src/incflo_compute_dt.cpp),
 [FreeSurfaceSampler](https://github.com/kynema/kynema-sgf/blob/main/src/utilities/sampling/FreeSurfaceSampler.cpp),
 and [wave forcing documentation](https://github.com/kynema/kynema-sgf/blob/main/docs/sphinx/user/inputs_ocean_waves.rst).
-The Stokes timestep estimate follows the deep-water limits of Fenton (1985),
+The Stokes planning estimate follows the deep-water limits of Fenton (1985),
 with the corrected coefficients referenced in the solver's
 [Stokes implementation](https://github.com/kynema/kynema-sgf/blob/main/src/ocean_waves/relaxation_zones/stokes_waves_K.H).
 
-## Option study
+## Configuration study (stages 1-4)
 
 The reference configuration above (numerical beach of one wavelength with
 length factor 2, default VOF term in the outlet zone, numerical-beach outlet,
 upwind mass-flux advection) was selected by comparing it with four variants
-that each change one option. They rerun the linear and Stokes 5th mesh sweeps
+that each change one option, one stage per option. They rerun the linear and Stokes 5th mesh sweeps
 (`input_files/options/<config>/<family>/mesh_cph*`, 40 runs) and are generated
 by `generate_option_cases.py`:
 
@@ -244,7 +205,7 @@ by `generate_option_cases.py`:
 | `b1f2_vof_outflow_upwind` | outflow relaxation zone of one wavelength instead of the beach; `xhi` wave generation, `zhi` pressure outflow | Cr |
 | `b1f2_vof_beach_minmod` | `incflo.mflux_type = minmod` | L2/H |
 
-Outcome (cph20 unless stated; see `plotting_outputs/option_study.png`):
+Outcome (cph20 unless stated; see `plotting_outputs/config_study.pdf`):
 
 * **Beach layout:** the reference has the lower reflection (Cr 0.037 vs 0.042
   linear, 0.022 vs 0.026 Stokes 5th).
@@ -337,18 +298,9 @@ The interpolation shifts samples by at most one timestep and changes
 fundamental-band amplitudes by well under 1%, equally for incident and
 reflected waves.
 
-**Stuck sampler points.** In Kynema-SGF `bdb43d8c` (and earlier),
-`FreeSurfaceSampler::initialize` assigns each sample point to cells using face
-positions that each cell computes from its own centre (`xm -/+ 0.5*dx`).
-Neighbouring cells can round a shared face to opposite sides of a point that
-lies on it, so the point is owned by no cell at that level. It then keeps a
-constant fallback height: the domain bottom, or the top of the highest
-uncovered coarse water cell (the lower edge of the refined band). Which points
-fail depends on the compiler's floating-point transformations; an `icpx`
-replica of the arithmetic reproduces every stuck point observed in the v3
-runs, and only meshes whose cell size is an exact binary fraction (both
-mesh_cph1 cases) were unaffected. `analyze_case.py` now rejects any run in
-which a computed or target sample point never changes over the analysis window.
+`analyze_case.py` rejects any run in which a computed or target sample point
+never changes over the analysis window (a sampler that failed to track the
+interface).
 
 ### Accuracy and reflection from every run
 
@@ -358,11 +310,7 @@ resolution. Waves are initialized at t=0, so only startup transients and the
 spread of beach reflections need to be excluded: at the ~1.25 m/s group speed a
 beach reflection reaches the upstream end of the sampling line by ~29 s and its
 re-reflection from the generation zone reaches the downstream end by ~55 s.
-A sliding 32 s window scan of v3 runs supported this: reflection coefficients
-were steady from 32--48 s in the resolved cases, but the coarsest stokes5 case
-settled only after ~112 s, the no-beach-VOF linear/mesh_cph1 run took ~96 s,
-and stokes5/mesh_cph10 showed a slow, monotonic drift in phase error and L2
-throughout. This is a defensible window, not a proof of stationarity. Compare
+This is a defensible window, not a proof of stationarity. Compare
 the two halves:
 
 ```sh
@@ -470,38 +418,53 @@ target fundamental raise explicit errors. `--plot` adds
 `analysis/results_harmonics.png`: amplitude/phase by order and local phase error
 against x. Matplotlib is optional unless plots are requested.
 
-## Sweep metrics and figures
+## Stored data and figures
 
-`sweep_analysis.py` analyses every finished run and collects one table. Run
-directories must mirror `input_files/` (`RUNS/<family>/<case>` and
-`RUNS/options/<config>/<family>/<case>`), each with its `run.log`:
+The raw sampler output (up to about 2 GB per run) is not kept. Two compact
+files in `data/` hold everything the figures need:
+
+* `data/sweep_metrics.csv` (one row per run, 88 runs): case metadata,
+  reflection coefficient, L2/Linf/bias over H, first- and second-harmonic
+  amplitude and phase errors, `noise_<metric>` = |half1 - half2| / 2, and cost
+  (time steps, median dt, evolve wall time, MPI ranks, nodes and node-hours).
+  Two runs are distinguished only when their difference exceeds this noise.
+* `data/run_profiles.npz` (float32): per run, the first- and second-harmonic
+  amplitudes and first-harmonic phase error along the tank (561 points), the
+  computed and prescribed surface elevation at mid-window over the last 8 s,
+  and both surfaces along x at the last output.
+
+They are produced from the run directories, which must mirror `input_files/`
+(`RUNS/<family>/<case>` and `RUNS/options/<config>/<family>/<case>`), each with
+its `run.log` and `post_processing/`:
 
 ```sh
 python3 sweep_analysis.py RUNS --resources input_files/run_resources.csv
+python3 extract_profiles.py RUNS
 python3 plot_sweeps.py
 ```
 
-For each run it evaluates `analyze_case.analyze` over the full window and both
-halves (cached in `<run>/analysis/{results,half1,half2}.json`) and writes
-`plotting_outputs/sweep_metrics.csv`: case metadata, reflection coefficient,
-L2/Linf/bias over H, first- and second-harmonic amplitude and phase errors,
-`noise_<metric>` = |half1 - half2| / 2, and cost (time steps, median dt, evolve
-wall time, MPI ranks, and nodes and node-hours from `run_resources.csv`). Two
-runs are distinguished only when their difference exceeds this noise.
-`input_files/run_resources.csv` lists the nodes each published run used
-(Kestrel, 104 cores per node; ranks per node varied, so node-hours compare cost
-only roughly).
+`sweep_analysis.py` evaluates `analyze_case.analyze` over the full window and
+both halves, caches the results in `<run>/analysis/{results,half1,half2}.*` and
+writes the metrics table. `extract_profiles.py` reads those caches and a short
+window of the sampler output. `input_files/run_resources.csv` lists the nodes
+each run used (Kestrel, 104 cores per node; ranks per node varied, so
+node-hours compare cost only roughly).
 
-`plot_sweeps.py` reads the table and writes to `plotting_outputs/`:
+`plot_sweeps.py` needs only `data/` and writes PDF and PNG to
+`plotting_outputs/`:
 
-* `sweeps_accuracy.png`: L2/H, first-harmonic phase and amplitude errors and
-  Cr against mesh resolution, CFL and aspect ratio for the four families. In
-  the aspect-ratio row, dashed lines with hollow markers are the isotropic
-  runs with the same dz.
-* `sweeps_cost.png`: node-hours against aspect ratio (stretched and isotropic
-  at equal dz) and L2/H against node-hours.
-* `option_study.png`: Cr and L2/H of each option-study variant against the
-  reference configuration.
+* `config_study`: Cr and L2/H against resolution for each stage-1-4 option
+  against the reference configuration (linear and Stokes 5th).
+* `sweep_resolution`, `sweep_cfl`, `sweep_aspect_ratio`: L2/H, first-harmonic
+  phase and amplitude errors and Cr for the four families. In the
+  aspect-ratio figure, dashed lines with hollow markers are the isotropic runs
+  with the same dz.
+* `sweep_cost`: node-hours against aspect ratio (stretched and isotropic at
+  equal dz) and L2/H against node-hours.
+* `surface_series`: computed against prescribed surface elevation at
+  mid-window, each family at its converged resolution and at cph2.5.
+* `harmonic_profiles`: first-harmonic amplitude ratio and phase error along
+  the tank at each family's converged resolution.
 
 ## Tests
 
@@ -513,7 +476,7 @@ PYTHONPATH=reflection python3 -m unittest \
 Tests check actual rendered mesh spacings and cell-height targets, lateral
 isotropy, aspect ratios, CFL/dt scaling including the interface factor of two,
 complete sweep membership with shared baselines, the pressure-solver smoothing
-of stretched cells, the single-option changes of the option study,
+of stretched cells, the single-option changes of the configuration study,
 reproducible generation,
 paired surface/target analysis, known synthetic reflection ratios, off-bin joint
 harmonic recovery, signed phase/lag, circular wrapping, weak-component masking,
